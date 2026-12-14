@@ -1,0 +1,22 @@
+Problem 1 (s1-demand-forecasting) — Frontend & Backend Handoff 🚀
+
+Hey guys, I’ve finished the v2 ML pipeline (LightGBM + CatBoost GPU — WAPE 0.1640 vs 0.2810 baseline) and pushed the repo with a starter Flask backend + UI. You two now own app/ (backend + frontend polish)!
+
+1. Quick Setup on Your Laptop (Zero Dataset Needed):
+
+powershell
+git clone https://github.com/trinode-ai/s1-demand-forecasting.git
+cd s1-demand-forecasting
+pip install flask duckdb
+python app/server.py
+
+Open http://127.0.0.1:5001. Since you don’t have the .parquet files locally, app/server.py automatically runs in synthetic mock mode so you can build the UI right away. When I git pull your changes on my laptop, it will automatically switch to the real predictions!
+
+2. What You Can Build & Polish in app/: • UI/UX: Upgrade app/templates/index.html (multi-tab control room, better styling, feeder search/filter, dark/light toggle, responsive layout). • High-Scoring Features (45/100 marks are Impact & Adoption!):
+
+Interactive P10–P90 uncertainty band + P50 vs Actual chart
+Abnormal / high-outage feeder watchlist table
+OERC DSM savings calculator/panel (₹3.31/kWh BSP, ₹45–60L/yr impact)
+Plain-English driver / explainability card + "100% On-Prem · Zero External AI" badge • API Rule: Keep /api/kpis, /api/feeders, /api/series, and /api/alerts working with the same JSON keys. If you add new endpoints in server.py, follow the same if not has_real_data(): mock + DuckDB pattern.
+
+3. Strict Rules: • ⚠️ NEVER upload or commit .parquet, .csv, statement_*/, or local_outputs/ to GitHub (already blocked in .gitignore). • If you need the real .parquet files to test locally, ask me and I’ll share them directly via pendrive/Drive—never via GitHub.
