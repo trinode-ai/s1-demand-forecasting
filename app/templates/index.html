@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trinode-AI · Odisha 11 kV Feeder Demand Control Room</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root { --navy: #19325A; --orange: #C85A32; --bg: #F4F7FB; --card: #FFFFFF; --border: #E2E8F0; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: #0F172A; }
+    header { background: var(--navy); color: white; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+    .badge { background: rgba(255,255,255,0.15); padding: 4px 10px; border-radius: 999px; font-size: 12px; }
+    main { max-width: 1240px; margin: 20px auto; padding: 0 16px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .kpi-label { font-size: 12px; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 26px; font-weight: 700; color: var(--navy); margin-top: 4px; }
+    .kpi-sub { font-size: 12px; color: #475569; margin-top: 4px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px; }
+    select, button { padding: 8px 12px; border-radius: 6px; border: 1px solid #CBD5E1; font-size: 14px; }
+    button { background: var(--navy); color: white; border: none; cursor: pointer; }
+    .grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-top: 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+    th { color: #475569; font-weight: 600; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>Trinode-AI · GridTwin Forecast</strong>
+      <span style="opacity:0.8; font-size:13px; margin-left:10px;">Odisha 11 kV Feeder Demand &amp; Anomaly Console</span>
+    </div>
+    <span class="badge">100% On-Prem · Zero External AI APIs</span>
+  </header>
+
+  <main>
+    <div class="kpis">
+      <div class="card">
+        <div class="kpi-label">Ensemble WAPE (Val)</div>
+        <div class="kpi-val" id="kpi-wape">--</div>
+        <div class="kpi-sub" id="kpi-imp">vs 0.2810 7d lag baseline</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Feeders Monitored</div>
+        <div class="kpi-val" id="kpi-feeders">--</div>
+        <div class="kpi-sub">15-min day-ahead blocks</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Abnormal / Zero-Drop Flags</div>
+        <div class="kpi-val" style="color: var(--orange);" id="kpi-flagged">--</div>
+        <div class="kpi-sub">Feeders &gt;25% outage/zero rate</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Est. Annual DSM Savings</div>
+        <div class="kpi-val">₹ 45–60L</div>
+        <div class="kpi-sub">OERC FY25–26 BSP ₹3.31/kWh</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="controls">
+          <label>Feeder: <select id="meter-select"></select></label>
+          <label>Period:
+            <select id="split-select">
+              <option value="val">Validation (Aug–Sep 2026)</option>
+              <option value="test">Test Schedule (Oct 2026)</option>
+            </select>
+          </label>
+          <label>Window:
+            <select id="days-select">
+              <option value="3">3 Days</option>
+              <option value="7" selected>7 Days</option>
+              <option value="14">14 Days</option>
+            </select>
+          </label>
+          <button onclick="loadSeries()">Update</button>
+        </div>
+        <canvas id="forecastChart" height="125"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="kpi-label" style="margin-bottom:8px;">Abnormal / High-Outage Feeder Watchlist</div>
+        <table>
+          <thead><tr><th>Feeder</th><th>Zero %</th><th>Peak kWh</th><th>WAPE</th></tr></thead>
+          <tbody id="alerts-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let chart;
+    async function init() {
+      const kpis = await (await fetch('/api/kpis')).json();
+      document.getElementById('kpi-wape').textContent = kpis.wape.toFixed(4);
+      document.getElementById('kpi-imp').textContent = `${kpis.improvement_pct}% better than ${kpis.baseline_wape} baseline`;
+      document.getElementById('kpi-feeders').textContent = kpis.n_feeders.toLocaleString();
+      document.getElementById('kpi-flagged').textContent = kpis.n_flagged_feeders;
+
+      const feeders = await (await fetch('/api/feeders')).json();
+      const sel = document.getElementById('meter-select');
+      feeders.forEach(f => {
+        const opt = document.createElement('option');
+        opt.value = f.meter_code;
+        opt.textContent = `${f.meter_code} (Peak ${f.peak_pred_kwh} kWh)`;
+        sel.appendChild(opt);
+      });
+
+      const alerts = await (await fetch('/api/alerts')).json();
+      const tbody = document.getElementById('alerts-body');
+      tbody.innerHTML = alerts.map(a =>
+        `<tr><td>${a.meter_code}</td><td>${a.zero_rate_pct}%</td><td>${a.max_pred_kwh}</td><td>${a.feeder_wape ?? '-'}</td></tr>`
+      ).join('');
+
+      await loadSeries();
+    }
+
+    async function loadSeries() {
+      const meter = document.getElementById('meter-select').value;
+      const split = document.getElementById('split-select').value;
+      const days = document.getElementById('days-select').value;
+      const data = await (await fetch(`/api/series?meter=${encodeURIComponent(meter)}&split=${split}&days=${days}`)).json();
+
+      const ctx = document.getElementById('forecastChart').getContext('2d');
+      if (chart) chart.destroy();
+      chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: data.labels,
+          datasets: [
+            { label: 'P90 Upper', data: data.p90, borderColor: 'rgba(29,78,216,0.2)', backgroundColor: 'rgba(29,78,216,0.12)', fill: '+1', pointRadius: 0 },
+            { label: 'P10 Lower', data: data.p10, borderColor: 'rgba(29,78,216,0.2)', fill: false, pointRadius: 0 },
+            { label: 'Forecast P50 (kWh)', data: data.p50, borderColor: '#19325A', borderWidth: 2, pointRadius: 0 },
+            { label: 'Actual (kWh)', data: data.actual, borderColor: '#C85A32', borderWidth: 1.5, borderDash: [4,3], pointRadius: 0 }
+          ]
+        },
+        options: { responsive: true, interaction: { mode: 'index', intersect: false }, scales: { x: { ticks: { maxTicksLimit: 10 } } } }
+      });
+    }
+    init();
+  </script>
+</body>
+</html>
