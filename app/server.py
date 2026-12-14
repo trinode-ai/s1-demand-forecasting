@@ -1,5 +1,7 @@
 """Flask Control-Room Dashboard for Problem 1: 11 kV Feeder Demand Forecasting."""
 
+from datetime import datetime, timedelta
+import math
 import os
 from pathlib import Path
 import duckdb
@@ -10,6 +12,10 @@ VAL_PARQUET = str(OUT_DIR / "dashboard_val_forecasts.parquet")
 TEST_PARQUET = str(OUT_DIR / "Trinode-AI_S1_predictions.parquet")
 
 app = Flask(__name__)
+
+
+def has_real_data() -> bool:
+    return Path(VAL_PARQUET).exists()
 
 
 def get_con() -> duckdb.DuckDBPyConnection:
@@ -23,6 +29,20 @@ def index():
 
 @app.route("/api/kpis")
 def api_kpis():
+    if not has_real_data():
+        return jsonify({
+            "n_feeders": 1435,
+            "n_rows": 6257729,
+            "wape": 0.1640,
+            "baseline_wape": 0.2810,
+            "improvement_pct": 41.6,
+            "mae": 0.1840,
+            "total_actual_mwh": 7025.0,
+            "total_pred_mwh": 7010.0,
+            "n_flagged_feeders": 42,
+            "mode": "synthetic_mock",
+        })
+
     con = get_con()
     row = con.sql(f"""
         SELECT
@@ -60,6 +80,12 @@ def api_kpis():
 
 @app.route("/api/feeders")
 def api_feeders():
+    if not has_real_data():
+        return jsonify([
+            {"meter_code": f"MOCK_FDR_{i:03d}", "avg_kwh": 1.2 + i * 0.3, "peak_pred_kwh": 3.5 + i * 0.6, "zero_rate": 0.02 * i, "feeder_wape": 0.14 + 0.01 * i}
+            for i in range(1, 16)
+        ])
+
     con = get_con()
     rows = con.sql(f"""
         SELECT
@@ -90,6 +116,17 @@ def api_series():
     meter = request.args.get("meter", "")
     split = request.args.get("split", "val")
     days = int(request.args.get("days", 7))
+
+    if not has_real_data():
+        start = datetime(2026, 10, 1 if split == "test" else 1) if split == "test" else datetime(2026, 8, 1)
+        n = days * 96
+        labels = [(start + timedelta(minutes=15 * i)).strftime("%Y-%m-%d %H:%M") for i in range(n)]
+        p50 = [round(1.8 + 0.9 * math.sin(2 * math.pi * (i % 96) / 96 - 1.2), 3) for i in range(n)]
+        p10 = [round(max(0.0, v * 0.82), 3) for v in p50]
+        p90 = [round(v * 1.18, 3) for v in p50]
+        actual = [None if split == "test" else round(max(0.0, v + 0.12 * math.cos(i)), 3) for i, v in enumerate(p50)]
+        return jsonify({"meter": meter or "MOCK_FDR_001", "split": split, "labels": labels, "actual": actual, "p50": p50, "p10": p10, "p90": p90})
+
     con = get_con()
 
     if not meter:
@@ -135,6 +172,12 @@ def api_series():
 
 @app.route("/api/alerts")
 def api_alerts():
+    if not has_real_data():
+        return jsonify([
+            {"meter_code": f"MOCK_FDR_{i:03d}", "zero_rate_pct": 22.0 + i * 3.5, "max_pred_kwh": 2.4 + i * 0.2, "feeder_wape": 0.19}
+            for i in range(1, 8)
+        ])
+
     con = get_con()
     rows = con.sql(f"""
         SELECT
