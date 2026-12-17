@@ -44,8 +44,14 @@ Open `http://127.0.0.1:5001`.
 
 For production WSGI deployment:
 ```bash
-gunicorn -w 2 -b 0.0.0.0:5001 "app.server:app"
+gunicorn --workers 2 --threads 4 --timeout 120 --bind 0.0.0.0:5001 wsgi:app
 ```
+
+### 4. Deploy on Render
+1. Push this repository to GitHub (datasets, `.env`, `local_outputs/`, and `models/` are gitignored).
+2. In the [Render Dashboard](https://dashboard.render.com/), click **New + → Blueprint** and select this repository — Render will automatically read `render.yaml`, `.python-version`, and `wsgi.py`.
+3. Health checks run against `GET /api/health`.
+4. To connect private forecast `.parquet` and model files on Render without committing them to Git, upgrade to a Starter plan, uncomment the `disk:` block in `render.yaml` (`mountPath: /var/data`), and set `S1_OUT_DIR=/var/data/local_outputs`, `S1_DATA_DIR=/var/data/statement_1`, and `S1_MODELS_DIR=/var/data/models`.
 
 ## REST API Reference
 

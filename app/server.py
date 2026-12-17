@@ -133,11 +133,15 @@ def create_app(
         return jsonify({"error": "internal_server_error", "message": "An unexpected error occurred while processing the request."}), 500
 
     # ------------------------------------------------------------------
-    # Frontend shell
+    # Frontend shell & health check
     # ------------------------------------------------------------------
     @app.route("/")
     def index():
         return render_template("index.html")
+
+    @app.route("/api/health")
+    def api_health():
+        return jsonify({"status": "ok", "service": "trinode-gridtwin-s1"})
 
     # ------------------------------------------------------------------
     # 1. Dashboard Overview (& legacy /api/kpis)

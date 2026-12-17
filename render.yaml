@@ -1,0 +1,43 @@
+# Render Blueprint for Trinode-AI GridTwin (S1 Electricity Demand Forecasting Platform)
+# Docs: https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: trinode-gridtwin-s1
+    runtime: python
+    region: singapore
+    plan: free
+    branch: main
+    autoDeploy: true
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: gunicorn --workers 2 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT wsgi:app
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: TEAM_ID
+        value: Trinode-AI
+      - key: FLASK_DEBUG
+        value: "false"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: CACHE_TTL_SECONDS
+        value: "300"
+      - key: MAX_PAGE_SIZE
+        value: "500"
+      - key: BSP_TARIFF_INR_PER_KWH
+        value: "3.31"
+      # Point these to a Render Persistent Disk (/var/data/...) on paid plans
+      # or local directories when uploading private Parquet/model artifacts at runtime.
+      - key: S1_OUT_DIR
+        value: local_outputs
+      - key: S1_DATA_DIR
+        value: data
+      - key: S1_MODELS_DIR
+        value: models
+    # Uncomment below when upgrading to Render Starter+ to attach a Persistent Disk
+    # for private forecast Parquet files and trained LightGBM/CatBoost models:
+    # disk:
+    #   name: gridtwin-data
+    #   mountPath: /var/data
+    #   sizeGB: 5
