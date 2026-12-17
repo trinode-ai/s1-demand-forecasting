@@ -3,144 +3,113 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Trinode-AI · Odisha 11 kV Feeder Demand Control Room</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <style>
-    :root { --navy: #19325A; --orange: #C85A32; --bg: #F4F7FB; --card: #FFFFFF; --border: #E2E8F0; }
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: #0F172A; }
-    header { background: var(--navy); color: white; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
-    .badge { background: rgba(255,255,255,0.15); padding: 4px 10px; border-radius: 999px; font-size: 12px; }
-    main { max-width: 1240px; margin: 20px auto; padding: 0 16px; }
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
-    .kpi-label { font-size: 12px; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em; }
-    .kpi-val { font-size: 26px; font-weight: 700; color: var(--navy); margin-top: 4px; }
-    .kpi-sub { font-size: 12px; color: #475569; margin-top: 4px; }
-    .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px; }
-    select, button { padding: 8px 12px; border-radius: 6px; border: 1px solid #CBD5E1; font-size: 14px; }
-    button { background: var(--navy); color: white; border: none; cursor: pointer; }
-    .grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-top: 16px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
-    th { color: #475569; font-weight: 600; }
-    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
-  </style>
+  <title>Trinode GridTwin · Electricity Demand Intelligence Control Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,700;1,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
-  <header>
-    <div>
-      <strong>Trinode-AI · GridTwin Forecast</strong>
-      <span style="opacity:0.8; font-size:13px; margin-left:10px;">Odisha 11 kV Feeder Demand &amp; Anomaly Console</span>
-    </div>
-    <span class="badge">100% On-Prem · Zero External AI APIs</span>
-  </header>
+  <!-- Shared SVG gradients for glowing orange circular gauges -->
+  <svg width="0" height="0" style="position:absolute;" aria-hidden="true">
+    <defs>
+      <linearGradient id="orangeGaugeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#FFD078" />
+        <stop offset="50%" stop-color="#FF9D32" />
+        <stop offset="100%" stop-color="#F47721" />
+      </linearGradient>
+      <linearGradient id="criticalGaugeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#FFB547" />
+        <stop offset="100%" stop-color="#FF674D" />
+      </linearGradient>
+    </defs>
+  </svg>
 
-  <main>
-    <div class="kpis">
-      <div class="card">
-        <div class="kpi-label">Ensemble WAPE (Val)</div>
-        <div class="kpi-val" id="kpi-wape">--</div>
-        <div class="kpi-sub" id="kpi-imp">vs 0.2810 7d lag baseline</div>
-      </div>
-      <div class="card">
-        <div class="kpi-label">Feeders Monitored</div>
-        <div class="kpi-val" id="kpi-feeders">--</div>
-        <div class="kpi-sub">15-min day-ahead blocks</div>
-      </div>
-      <div class="card">
-        <div class="kpi-label">Abnormal / Zero-Drop Flags</div>
-        <div class="kpi-val" style="color: var(--orange);" id="kpi-flagged">--</div>
-        <div class="kpi-sub">Feeders &gt;25% outage/zero rate</div>
-      </div>
-      <div class="card">
-        <div class="kpi-label">Est. Annual DSM Savings</div>
-        <div class="kpi-val">₹ 45–60L</div>
-        <div class="kpi-sub">OERC FY25–26 BSP ₹3.31/kWh</div>
-      </div>
-    </div>
+  <div class="app-shell">
+    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
 
-    <div class="grid-2">
-      <div class="card">
-        <div class="controls">
-          <label>Feeder: <select id="meter-select"></select></label>
-          <label>Period:
-            <select id="split-select">
-              <option value="val">Validation (Aug–Sep 2026)</option>
-              <option value="test">Test Schedule (Oct 2026)</option>
-            </select>
-          </label>
-          <label>Window:
-            <select id="days-select">
-              <option value="3">3 Days</option>
-              <option value="7" selected>7 Days</option>
-              <option value="14">14 Days</option>
-            </select>
-          </label>
-          <button onclick="loadSeries()">Update</button>
+    <!-- Collapsible Dark Navy Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="Main Navigation">
+      <div class="sidebar-brand">
+        <div class="brand-mark">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#071426" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <div class="brand-title">GridTwin</div>
+            <div class="brand-sub">Odisha 11 kV AI</div>
+          </div>
         </div>
-        <canvas id="forecastChart" height="125"></canvas>
+        <button id="sidebar-collapse-btn" class="sidebar-toggle" title="Collapse / expand sidebar" aria-label="Collapse sidebar">
+          <i data-lucide="panel-left-close" style="width:15px;height:15px;"></i>
+        </button>
       </div>
 
-      <div class="card">
-        <div class="kpi-label" style="margin-bottom:8px;">Abnormal / High-Outage Feeder Watchlist</div>
-        <table>
-          <thead><tr><th>Feeder</th><th>Zero %</th><th>Peak kWh</th><th>WAPE</th></tr></thead>
-          <tbody id="alerts-body"></tbody>
-        </table>
+      <nav class="sidebar-nav" id="sidebar-nav">
+        <!-- Populated by app.js with all 9 navigation sections -->
+      </nav>
+
+      <div class="sidebar-footer">
+        <span id="pipeline-dot" class="status-dot"></span>
+        <span id="pipeline-footer-text" class="sidebar-footer-text">Checking pipeline…</span>
       </div>
+    </aside>
+
+    <!-- Main Control Center Workspace -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Open menu">
+            <i data-lucide="menu" style="width:18px;height:18px;"></i>
+          </button>
+
+          <div class="topbar-nav-pills" role="navigation" aria-label="Quick sections">
+            <button class="topbar-pill active" data-quick-route="overview">Overview</button>
+            <button class="topbar-pill" data-quick-route="forecast-15m">15-Min Forecast</button>
+            <button class="topbar-pill" data-quick-route="forecast-test-lookup">Test Lookup</button>
+            <button class="topbar-pill" data-quick-route="peak-analysis">Peak Demand</button>
+            <button class="topbar-pill" data-quick-route="grid-substation">Grid Planning</button>
+            <button class="topbar-pill" data-quick-route="anomalies-all">Anomalies</button>
+          </div>
+
+          <span id="active-breadcrumb" style="font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Overview</span>
+        </div>
+
+        <div class="topbar-right">
+          <span id="header-date" class="date-pill mono"></span>
+          <div class="search-box">
+            <i data-lucide="search"></i>
+            <input id="global-feeder-search" type="search" placeholder="Feeder ID (Enter)…" aria-label="Search feeder" />
+          </div>
+          <button id="notif-btn" class="icon-btn" title="Pipeline & data status" aria-label="Notifications">
+            <i data-lucide="bell" style="width:16px;height:16px;"></i>
+            <span id="notif-dot" class="notif-badge" style="display:none;"></span>
+          </button>
+          <button id="refresh-btn" class="icon-btn" title="Refresh active view" aria-label="Refresh">
+            <i data-lucide="refresh-cw" style="width:15px;height:15px;"></i>
+          </button>
+          <div class="profile-chip" title="Odisha DISCOM Grid Control Room">
+            <div class="profile-avatar">OD</div>
+            <span>Grid Control</span>
+          </div>
+        </div>
+      </header>
+
+      <main id="view-root" class="content-area">
+        <!-- Dynamic module views rendered here -->
+      </main>
     </div>
-  </main>
+  </div>
 
-  <script>
-    let chart;
-    async function init() {
-      const kpis = await (await fetch('/api/kpis')).json();
-      document.getElementById('kpi-wape').textContent = kpis.wape.toFixed(4);
-      document.getElementById('kpi-imp').textContent = `${kpis.improvement_pct}% better than ${kpis.baseline_wape} baseline`;
-      document.getElementById('kpi-feeders').textContent = kpis.n_feeders.toLocaleString();
-      document.getElementById('kpi-flagged').textContent = kpis.n_flagged_feeders;
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-      const feeders = await (await fetch('/api/feeders')).json();
-      const sel = document.getElementById('meter-select');
-      feeders.forEach(f => {
-        const opt = document.createElement('option');
-        opt.value = f.meter_code;
-        opt.textContent = `${f.meter_code} (Peak ${f.peak_pred_kwh} kWh)`;
-        sel.appendChild(opt);
-      });
-
-      const alerts = await (await fetch('/api/alerts')).json();
-      const tbody = document.getElementById('alerts-body');
-      tbody.innerHTML = alerts.map(a =>
-        `<tr><td>${a.meter_code}</td><td>${a.zero_rate_pct}%</td><td>${a.max_pred_kwh}</td><td>${a.feeder_wape ?? '-'}</td></tr>`
-      ).join('');
-
-      await loadSeries();
-    }
-
-    async function loadSeries() {
-      const meter = document.getElementById('meter-select').value;
-      const split = document.getElementById('split-select').value;
-      const days = document.getElementById('days-select').value;
-      const data = await (await fetch(`/api/series?meter=${encodeURIComponent(meter)}&split=${split}&days=${days}`)).json();
-
-      const ctx = document.getElementById('forecastChart').getContext('2d');
-      if (chart) chart.destroy();
-      chart = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels: data.labels,
-          datasets: [
-            { label: 'P90 Upper', data: data.p90, borderColor: 'rgba(29,78,216,0.2)', backgroundColor: 'rgba(29,78,216,0.12)', fill: '+1', pointRadius: 0 },
-            { label: 'P10 Lower', data: data.p10, borderColor: 'rgba(29,78,216,0.2)', fill: false, pointRadius: 0 },
-            { label: 'Forecast P50 (kWh)', data: data.p50, borderColor: '#19325A', borderWidth: 2, pointRadius: 0 },
-            { label: 'Actual (kWh)', data: data.actual, borderColor: '#C85A32', borderWidth: 1.5, borderDash: [4,3], pointRadius: 0 }
-          ]
-        },
-        options: { responsive: true, interaction: { mode: 'index', intersect: false }, scales: { x: { ticks: { maxTicksLimit: 10 } } } }
-      });
-    }
-    init();
-  </script>
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/charts.js"></script>
+  <script src="/static/js/views.js"></script>
+  <script src="/static/js/app.js"></script>
 </body>
 </html>

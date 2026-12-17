@@ -1,24 +1,46 @@
-# Challenge data & outputs (NEVER commit)
+# Challenge datasets & outputs (NEVER commit or push)
 *.parquet
 *.csv
-*.pkl
-*.joblib
-*.pt
-*.pth
+*.tsv
+*.xlsx
+*.xls
+*.feather
+*.arrow
+*.hdf5
 *.h5
 statement_*/
 data/
 local_outputs/
 artifacts/
 .env
+.env.local
 
-# Python
+# Trained ML models & weights (NEVER commit or push)
+models/
+saved_models/
+checkpoints/
+*.cbm
+*.lgb
+*.lgbm
+*.model
+*.pkl
+*.pickle
+*.joblib
+*.onnx
+*.bin
+*.pt
+*.pth
+*.safetensors
+*lgbm*.txt
+*model*.txt
+catboost_info/
+
+# Python & OS
 __pycache__/
 *.py[cod]
 *.egg-info/
 .venv/
 venv/
 .ipynb_checkpoints/
-catboost_info/
 .DS_Store
 Thumbs.db

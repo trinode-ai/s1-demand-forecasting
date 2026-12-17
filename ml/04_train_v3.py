@@ -246,6 +246,41 @@ def main() -> None:
     sub.to_parquet(OUT_DIR / f"{TEAM_ID}_S1_predictions.parquet", index=False)
     print(f"Saved v3 Stage 2 predictions ({len(sub):,} rows).")
 
+    # Also export dashboard_val_forecasts.parquet so validation, uncertainty, and model performance views work
+    val_p50 = predict_fn(X_val)
+    q10_v3 = lgb.LGBMRegressor(objective="quantile", alpha=0.10, n_estimators=350, learning_rate=0.06, num_leaves=63, n_jobs=-1, random_state=42)
+    q90_v3 = lgb.LGBMRegressor(objective="quantile", alpha=0.90, n_estimators=350, learning_rate=0.06, num_leaves=63, n_jobs=-1, random_state=42)
+    q10_v3.fit(X_train, y_train)
+    q90_v3.fit(X_train, y_train)
+    val_out = pd.DataFrame({
+        "METER_CODE": val_df["METER_CODE"],
+        "INTERVAL_END_TIME": val_df["INTERVAL_END_TIME"],
+        "actual_kwh": val_df["y"],
+        "pred_p50": val_p50,
+        "pred_p10": np.clip(q10_v3.predict(X_val), 0.0, None),
+        "pred_p90": np.clip(q90_v3.predict(X_val), 0.0, None),
+        "zero_rate": val_df["meter_zero_rate"],
+    })
+    val_out.to_parquet(OUT_DIR / "dashboard_val_forecasts.parquet", index=False)
+    print(f"Saved dashboard validation forecasts ({len(val_out):,} rows) to {OUT_DIR / 'dashboard_val_forecasts.parquet'}")
+
+    # Save trained models locally for live Flask web inference (strictly gitignored)
+    from pathlib import Path
+    import json
+
+    local_models_dir = Path(__file__).resolve().parent.parent / "models"
+    local_models_dir.mkdir(parents=True, exist_ok=True)
+    lgb_model.booster_.save_model(str(local_models_dir / "lgbm_v3.txt"))
+    saved_files = ["lgbm_v3.txt"]
+    if cb_model is not None:
+        cb_model.save_model(str(local_models_dir / "catboost_v3.cbm"))
+        saved_files.append("catboost_v3.cbm")
+    (local_models_dir / "model_manifest.json").write_text(
+        json.dumps({"version": "v3", "features": FEATURE_COLS, "models": saved_files}, indent=2),
+        encoding="utf-8",
+    )
+    print(f"Saved local web-inference models to {local_models_dir}: {saved_files}")
+
 
 if __name__ == "__main__":
     main()
