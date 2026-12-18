@@ -1,43 +1,40 @@
-/* Chart.js visualizers — Midnight Navy & Glowing Orange / Amber Area & Bar Charts */
+/* Theme-aware Chart.js visualizers using exact Trinode-AI Light & Dark brand tokens */
 
 window.GridCharts = (() => {
   const instances = new Map();
 
   function palette() {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
     return {
-      orange: '#FF9D32',
-      amber: '#FFB547',
-      deepOrange: '#F47721',
-      lightAmber: '#FFD078',
-      bandFill: 'rgba(255, 157, 50, 0.14)',
-      bandLine: 'rgba(255, 181, 71, 0.34)',
-      normal: '#38C995',
-      critical: '#FF674D',
-      info: '#70A8D8',
-      grid: 'rgba(166, 179, 194, 0.09)',
-      tick: '#71849A',
-      legendText: '#A6B3C2',
-      series: ['#FF9D32', '#FFD078', '#F47721', '#70A8D8', '#38C995', '#FF674D'],
+      forest: dark ? '#52B788' : '#174C3C',
+      emerald: dark ? '#40916C' : '#239B75',
+      amber: dark ? '#E9A84C' : '#C67A15',
+      gold: dark ? '#E9A84C' : '#D6AD60',
+      terracotta: dark ? '#E07A5F' : '#C96F50',
+      burgundy: dark ? '#E56B7A' : '#783D4B',
+      bandFill: dark ? 'rgba(82, 183, 136, 0.16)' : 'rgba(35, 155, 117, 0.13)',
+      bandLine: dark ? 'rgba(82, 183, 136, 0.36)' : 'rgba(23, 76, 60, 0.28)',
+      normal: dark ? '#52B788' : '#239B75',
+      critical: dark ? '#E56B7A' : '#7F1D1D',
+      grid: dark ? 'rgba(243, 239, 230, 0.08)' : 'rgba(28, 33, 30, 0.08)',
+      tick: dark ? '#8B9A90' : '#4D5750',
+      legendText: dark ? '#C5CFC8' : '#4D5750',
+      tooltipBg: dark ? '#0D1210' : '#162B22',
+      series: dark
+        ? ['#52B788', '#E9A84C', '#E07A5F', '#E56B7A', '#74C69D', '#D6AD60']
+        : ['#174C3C', '#C96F50', '#C67A15', '#783D4B', '#239B75', '#4D5750'],
     };
   }
 
-  function makeAreaGradient(ctx, topAlpha = 0.44, bottomAlpha = 0.02) {
-    const grad = ctx.createLinearGradient(0, 0, 0, 320);
-    grad.addColorStop(0, `rgba(255, 157, 50, ${topAlpha})`);
-    grad.addColorStop(0.55, `rgba(244, 119, 33, ${(topAlpha * 0.45).toFixed(2)})`);
-    grad.addColorStop(1, `rgba(244, 119, 33, ${bottomAlpha})`);
-    return grad;
-  }
-
-  function makeBarGradient(ctx, isPeak = false) {
-    const grad = ctx.createLinearGradient(0, 0, 0, 260);
-    if (isPeak) {
-      grad.addColorStop(0, '#FFD078');
-      grad.addColorStop(0.5, '#FF9D32');
-      grad.addColorStop(1, '#F47721');
+  function makeBrandAreaGradient(ctx) {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const grad = ctx.createLinearGradient(0, 0, 0, 300);
+    if (dark) {
+      grad.addColorStop(0, 'rgba(82, 183, 136, 0.32)');
+      grad.addColorStop(1, 'rgba(82, 183, 136, 0.02)');
     } else {
-      grad.addColorStop(0, 'rgba(255, 157, 50, 0.78)');
-      grad.addColorStop(1, 'rgba(244, 119, 33, 0.28)');
+      grad.addColorStop(0, 'rgba(35, 155, 117, 0.24)');
+      grad.addColorStop(1, 'rgba(23, 76, 60, 0.02)');
     }
     return grad;
   }
@@ -69,10 +66,7 @@ window.GridCharts = (() => {
     return {
       responsive: true,
       maintainAspectRatio: false,
-      animation: {
-        duration: 720,
-        easing: 'easeOutQuart',
-      },
+      animation: { duration: 600, easing: 'easeOutQuart' },
       interaction: { mode: 'index', intersect: false },
       plugins: {
         legend: {
@@ -87,13 +81,13 @@ window.GridCharts = (() => {
           },
         },
         tooltip: {
-          backgroundColor: 'rgba(11, 26, 43, 0.96)',
-          titleColor: '#FFD078',
-          bodyColor: '#F4F5F7',
-          borderColor: 'rgba(255, 157, 50, 0.4)',
+          backgroundColor: c.tooltipBg,
+          titleColor: '#D6AD60',
+          bodyColor: '#FBF8F3',
+          borderColor: 'rgba(214, 173, 96, 0.35)',
           borderWidth: 1,
-          padding: 11,
-          cornerRadius: 10,
+          padding: 10,
+          cornerRadius: 8,
         },
       },
       scales: {
@@ -125,18 +119,7 @@ window.GridCharts = (() => {
     const hasActual = actualData.some((v) => v !== null);
     const unit = usePower ? 'Average Power (kW)' : (opts.unitLabel || 'Energy (kWh)');
 
-    const areaGrad = makeAreaGradient(ctx, 0.42, 0.02);
-
-    // Highlight max peak point with a subtle glowing marker
-    let maxIdx = -1;
-    let maxVal = -Infinity;
-    (predData || []).forEach((v, idx) => {
-      if (v !== null && v !== undefined && v > maxVal) {
-        maxVal = v;
-        maxIdx = idx;
-      }
-    });
-
+    const areaGrad = makeBrandAreaGradient(ctx);
     const datasets = [];
 
     if (upperData.length && lowerData.length) {
@@ -149,7 +132,7 @@ window.GridCharts = (() => {
           borderWidth: 1,
           pointRadius: 0,
           fill: '+1',
-          tension: 0.3,
+          tension: 0.28,
         },
         {
           label: 'Lower Bound (P10)',
@@ -158,51 +141,32 @@ window.GridCharts = (() => {
           borderWidth: 1,
           pointRadius: 0,
           fill: false,
-          tension: 0.3,
+          tension: 0.28,
         }
       );
     }
 
+    datasets.push({
+      label: opts.predLabel || 'Predicted Demand (P50)',
+      data: predData,
+      borderColor: c.forest,
+      backgroundColor: hasActual ? 'transparent' : areaGrad,
+      borderWidth: 2.3,
+      pointRadius: 0,
+      fill: !hasActual,
+      tension: 0.28,
+    });
+
     if (hasActual) {
-      // Actual: solid amber/orange area line; Predicted: bright orange dashed line
-      datasets.push(
-        {
-          label: 'Observed Actual',
-          data: actualData,
-          borderColor: c.amber,
-          backgroundColor: areaGrad,
-          borderWidth: 2.2,
-          pointRadius: 0,
-          fill: true,
-          tension: 0.28,
-        },
-        {
-          label: opts.predLabel || 'Predicted Demand',
-          data: predData,
-          borderColor: c.lightAmber,
-          borderWidth: 2.1,
-          borderDash: [6, 4],
-          pointRadius: (ctxArg) => (ctxArg.dataIndex === maxIdx ? 5 : 0),
-          pointBackgroundColor: c.orange,
-          pointBorderColor: '#FFFFFF',
-          pointBorderWidth: 1.5,
-          fill: false,
-          tension: 0.3,
-        }
-      );
-    } else {
       datasets.push({
-        label: opts.predLabel || 'Predicted Demand',
-        data: predData,
-        borderColor: c.orange,
-        backgroundColor: areaGrad,
-        borderWidth: 2.4,
-        pointRadius: (ctxArg) => (ctxArg.dataIndex === maxIdx ? 5 : 0),
-        pointBackgroundColor: c.lightAmber,
-        pointBorderColor: c.deepOrange,
-        pointBorderWidth: 2,
-        fill: true,
-        tension: 0.3,
+        label: 'Observed Actual',
+        data: actualData,
+        borderColor: c.terracotta,
+        borderWidth: 1.9,
+        borderDash: [5, 4],
+        pointRadius: 0,
+        fill: false,
+        tension: 0.22,
       });
     }
 
@@ -214,13 +178,11 @@ window.GridCharts = (() => {
   }
 
   function renderBarChart(canvasId, labels, datasets, yLabel = 'kWh') {
-    const el = document.getElementById(canvasId);
-    if (!el || typeof Chart === 'undefined') return null;
-    const ctx = el.getContext('2d');
+    const c = palette();
     const enhanced = datasets.map((ds) => ({
       borderRadius: 6,
       borderSkipped: false,
-      backgroundColor: ds.backgroundColor || makeBarGradient(ctx, false),
+      backgroundColor: ds.backgroundColor || c.forest,
       ...ds,
     }));
     return mount(canvasId, {
@@ -234,10 +196,11 @@ window.GridCharts = (() => {
     const el = document.getElementById(canvasId);
     if (!el || typeof Chart === 'undefined') return null;
     const ctx = el.getContext('2d');
-    const areaGrad = makeAreaGradient(ctx, 0.36, 0.02);
+    const areaGrad = makeBrandAreaGradient(ctx);
     const enhanced = datasets.map((ds) => {
-      if (ds.useOrangeArea) {
+      if (ds.useBrandArea || ds.useOrangeArea) {
         const copy = { ...ds, backgroundColor: areaGrad, fill: true };
+        delete copy.useBrandArea;
         delete copy.useOrangeArea;
         return copy;
       }
@@ -252,8 +215,6 @@ window.GridCharts = (() => {
 
   return {
     palette,
-    makeAreaGradient,
-    makeBarGradient,
     destroy,
     destroyAll,
     mount,

@@ -1,4 +1,4 @@
-/* Main router, collapsible dark navy sidebar, topbar pills, and header controls */
+/* Main router, collapsible sidebar, Light/Dark theme persistence, and LIVE TEST shortcut */
 
 window.GridApp = (() => {
   const { request, renderLoading, renderError, toast } = window.GridAPI;
@@ -8,16 +8,15 @@ window.GridApp = (() => {
   const NAV_SECTIONS = [
     {
       id: 'overview', label: 'Overview', icon: 'layout-dashboard',
-      items: [{ id: 'overview', label: 'Main Dashboard' }],
+      items: [{ id: 'overview', label: 'Home & Live Dashboard' }],
     },
     {
       id: 'forecasting', label: 'Demand Forecasting', icon: 'activity',
       items: [
-        { id: 'forecast-live', label: 'Live Forecast Overview' },
+        { id: 'forecast-test-lookup', label: 'Live Test Center' },
         { id: 'forecast-15m', label: '15-Minute Forecast' },
         { id: 'forecast-day-ahead', label: 'Day-Ahead Forecast' },
         { id: 'forecast-monthly', label: 'Monthly Forecast' },
-        { id: 'forecast-test-lookup', label: 'Test Dataset Lookup' },
         { id: 'forecast-uncertainty', label: 'Forecast Uncertainty' },
       ],
     },
@@ -142,14 +141,11 @@ window.GridApp = (() => {
       if (has) grp.classList.add('open');
     });
 
-    // Sync topbar quick pills
-    const pillMap = {
+    const quickMap = {
       overview: 'overview',
-      'forecast-live': 'overview',
       'forecast-15m': 'forecast-15m',
       'forecast-day-ahead': 'forecast-15m',
       'forecast-monthly': 'forecast-15m',
-      'forecast-test-lookup': 'forecast-test-lookup',
       'forecast-uncertainty': 'forecast-15m',
       'peak-analysis': 'peak-analysis',
       'peak-hours': 'peak-analysis',
@@ -160,14 +156,15 @@ window.GridApp = (() => {
       'grid-circle': 'grid-substation',
       'grid-aggregation': 'grid-substation',
       'grid-purchase': 'grid-substation',
-      'anomalies-all': 'anomalies-all',
-      'anomalies-zero': 'anomalies-all',
-      'anomalies-missing': 'anomalies-all',
-      'anomalies-unusual': 'anomalies-all',
+      'model-overview': 'model-performance',
+      'model-performance': 'model-performance',
+      'model-wape': 'model-performance',
+      'model-baseline': 'model-performance',
+      'model-feeders': 'model-performance',
     };
-    const activePill = pillMap[routeId] || '';
-    document.querySelectorAll('[data-quick-route]').forEach((pill) => {
-      pill.classList.toggle('active', pill.dataset.quickRoute === activePill);
+    const activeQuick = quickMap[routeId] || '';
+    document.querySelectorAll('[data-quick-route]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.quickRoute === activeQuick);
     });
 
     for (const sec of NAV_SECTIONS) {
@@ -191,7 +188,6 @@ window.GridApp = (() => {
     try {
       switch (routeId) {
         case 'overview':
-        case 'forecast-live':
           await Views.renderOverview(root);
           break;
         case 'forecast-15m':
@@ -293,6 +289,29 @@ window.GridApp = (() => {
     document.getElementById('sidebar-backdrop').classList.remove('open');
   }
 
+  function applyTheme(theme) {
+    const t = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+    localStorage.setItem('trinode_theme', t);
+    const icon = document.getElementById('theme-icon');
+    if (icon) {
+      icon.setAttribute('data-lucide', t === 'dark' ? 'sun' : 'moon');
+      if (window.lucide) window.lucide.createIcons();
+    }
+  }
+
+  function initTheme() {
+    const saved = localStorage.getItem('trinode_theme') || 'light';
+    applyTheme(saved);
+    document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme') || 'light';
+      const next = cur === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      toast(`Switched to ${next} mode.`);
+      reloadCurrent();
+    });
+  }
+
   async function refreshPipelineBadge() {
     try {
       const st = await request('/api/forecast/status');
@@ -333,10 +352,7 @@ window.GridApp = (() => {
 
     document.getElementById('sidebar-backdrop').addEventListener('click', closeMobileSidebar);
     document.getElementById('notif-btn').addEventListener('click', () => navigate('settings-sources'));
-    document.getElementById('refresh-btn').addEventListener('click', () => {
-      toast('Refreshing active view…');
-      reloadCurrent();
-    });
+    document.getElementById('topbar-live-test-btn').addEventListener('click', () => navigate('forecast-test-lookup'));
 
     document.querySelectorAll('[data-quick-route]').forEach((btn) => {
       btn.addEventListener('click', () => navigate(btn.dataset.quickRoute));
@@ -352,6 +368,7 @@ window.GridApp = (() => {
 
   function boot() {
     buildSidebar();
+    initTheme();
     initControls();
     refreshPipelineBadge();
     navigate('overview');
